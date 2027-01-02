@@ -63,6 +63,10 @@ bool prompt_draft_kv_write(Prefill& sp, Drafter& mtp, int owner, int64_t first_n
     });
 }
 
+// Whether a chunk read beside `running` slots takes the read's share of the card. Beside one reply the share keeps that
+// reply's windows short; with more slots running it makes the prompts that wait behind the read start later.
+constexpr bool read_on_share(int running) { return running <= 1; }
+
 // Whether a single-card between-rounds prompt read keeps its borrowed expert-cache tail across
 // intervening decode rounds instead of refilling and re-evicting those slots on every chunk.
 // Every lent expert must have a RAM copy so decode windows never read a lent expert from disk.

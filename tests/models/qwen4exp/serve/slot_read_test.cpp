@@ -272,5 +272,10 @@ int main() {
             return 1;
         }
     }
+    using basalt::models::qwen4exp::serve::read_on_share;
+    if (!read_on_share(1) || read_on_share(2) || read_on_share(16)) {
+        std::fprintf(stderr, "read_on_share: only beside one running slot\n");
+        return 1;
+    }
     return 0;
 }

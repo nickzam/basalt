@@ -460,7 +460,7 @@ void Engine::split_read_share() {
     std::string why;
     if (basalt::core::green::init_half(why)) read_share_.reset(basalt::core::green::stream());
     if (read_share_ != nullptr)
-        basalt::log::info("basalt serve", "a prompt read beside the running slots runs on %d of the card's %d SMs",
+        basalt::log::info("basalt serve", "a prompt read beside one running slot runs on %d of the card's %d SMs",
                           basalt::core::green::sms(), basalt::core::green::card_sms());
     else
         basalt::log::info("basalt serve", "a prompt read beside the running slots runs on the whole card (%s)",
@@ -510,7 +510,7 @@ int64_t Engine::slot_read_beside(int b, const basalt::model::PrefillRequest& r, 
     basalt::core::SessionState& view = rview(b);
     const int32_t* ids32 = r.tokens - r.pos;
     const int64_t last = r.pos + r.total_tokens;
-    bool ok = true, claimed = false, viewed = false, no_room = false;
+    bool ok = true, claimed = false, viewed = false, shared = false, no_room = false;
     mail_.run([&] {
         note_beside({});
         const auto refused = [&](const basalt::model::Result& res) {
@@ -553,7 +553,8 @@ int64_t Engine::slot_read_beside(int b, const basalt::model::PrefillRequest& r, 
         df_read_sess = b;
         sp.set_ple_warm(read_ids_.data(), r.pos, r.pos + r.n_tokens, last);
         sp.set_beside(true);
-        if (read_share_ != nullptr) {   // the chunk's kernels on the share's SMs, the windows' on the whole card
+        shared = read_share_ != nullptr && read_on_share(slots_running_);
+        if (shared) {   // the chunk's kernels on the share's SMs, the windows' on the whole card
             if (!sp.set_stream(read_share_.get(), e)) { ok = false; return; }
             if (df_on) dflash2.set_prompt_stream(static_cast<cudaStream_t>(read_share_.get()));
         }
@@ -571,7 +572,7 @@ int64_t Engine::slot_read_beside(int b, const basalt::model::PrefillRequest& r, 
             slot.ple_token = view.ple_token;
         }
         sp.set_beside(false);
-        if (read_share_ != nullptr) {
+        if (shared) {
             if (df_on) dflash2.set_prompt_stream(nullptr);
             if (!sp.set_stream(nullptr, e)) ok = false;
         }
