@@ -64,8 +64,10 @@ bool prompt_draft_kv_write(Prefill& sp, Drafter& mtp, int owner, int64_t first_n
 }
 
 // Whether a chunk read beside `running` slots takes the read's share of the card. Beside one reply the share keeps that
-// reply's windows short; with more slots running it makes the prompts that wait behind the read start later.
-constexpr bool read_on_share(int running) { return running <= 1; }
+// reply's windows short; with more slots running it makes the prompts that wait behind the read start later. A chunk
+// whose layers cannot run beside the windows (e.g. it had to lend cache slots or an expert is out of the cache) pauses
+// the windows and keeps the whole card.
+constexpr bool read_on_share(int running, bool beside_layers = true) { return beside_layers && running <= 1; }
 
 // Whether a single-card between-rounds prompt read keeps its borrowed expert-cache tail across
 // intervening decode rounds instead of refilling and re-evicting those slots on every chunk.

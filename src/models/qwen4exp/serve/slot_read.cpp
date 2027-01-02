@@ -510,7 +510,7 @@ int64_t Engine::slot_read_beside(int b, const basalt::model::PrefillRequest& r, 
     basalt::core::SessionState& view = rview(b);
     const int32_t* ids32 = r.tokens - r.pos;
     const int64_t last = r.pos + r.total_tokens;
-    bool ok = true, claimed = false, viewed = false, shared = false, no_room = false;
+    bool ok = true, claimed = false, viewed = false, no_room = false;
     mail_.run([&] {
         note_beside({});
         const auto refused = [&](const basalt::model::Result& res) {
@@ -553,11 +553,6 @@ int64_t Engine::slot_read_beside(int b, const basalt::model::PrefillRequest& r, 
         df_read_sess = b;
         sp.set_ple_warm(read_ids_.data(), r.pos, r.pos + r.n_tokens, last);
         sp.set_beside(true);
-        shared = read_share_ != nullptr && read_on_share(slots_running_);
-        if (shared) {   // the chunk's kernels on the share's SMs, the windows' on the whole card
-            if (!sp.set_stream(read_share_.get(), e)) { ok = false; return; }
-            if (df_on) dflash2.set_prompt_stream(static_cast<cudaStream_t>(read_share_.get()));
-        }
         read_others_ = true;   // the lone running slot stays on batch windows (solo_enter)
         loan_part_complete_ = false;
     });
@@ -572,9 +567,11 @@ int64_t Engine::slot_read_beside(int b, const basalt::model::PrefillRequest& r, 
             slot.ple_token = view.ple_token;
         }
         sp.set_beside(false);
-        if (shared) {
+        if (read_share_bound_) {
+            read_share_bound_ = false;
             if (df_on) dflash2.set_prompt_stream(nullptr);
-            if (!sp.set_stream(nullptr, e)) ok = false;
+            std::string restore_err;
+            if (!sp.set_stream(nullptr, ok ? e : restore_err)) ok = false;
         }
         loan_part_complete_ = ok;
         read_others_ = false;

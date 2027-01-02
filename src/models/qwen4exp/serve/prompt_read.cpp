@@ -783,7 +783,16 @@ bool PromptRead::read(int64_t a0, int64_t b0, const std::function<void(int64_t)>
         for (const PfPart& p : rt_.pf_parts) lent = lent || !p.lent.empty();
         // backing the slot's cells just before may have shrunk the cache: with an expert out, the windows wait for the layers
         const bool home = experts_home(rt_.host_res, 0, rt_.g.n_layers * rt_.g.n_expert);
-        if (rt_.mail_.on() && ok && split.chunk <= 0 && !lent && home) rt_.beside_busy_.store(true, std::memory_order_release);
+        const bool beside_layers = rt_.mail_.on() && ok && split.chunk <= 0 && !lent && home;
+        if (beside_layers) {
+            if (rt_.read_share_ != nullptr && read_on_share(rt_.slots_running_, true)) {
+                // the chunk's kernels on the share's SMs, the windows' on the whole card
+                rt_.read_share_bound_ = true;
+                if (!rt_.sp.set_stream(rt_.read_share_.get(), e)) { ok = false; return; }
+                if (rt_.df_on) rt_.dflash2.set_prompt_stream(static_cast<cudaStream_t>(rt_.read_share_.get()));
+            }
+            rt_.beside_busy_.store(true, std::memory_order_release);
+        }
     });
     bool ran = true;
     if (ok) {

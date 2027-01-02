@@ -180,6 +180,7 @@ private:
     // A failed restore can leave the share bound until sp's destructor drains it.
     struct DestroyReadStream { void operator()(void* stream) const; };
     std::unique_ptr<void, DestroyReadStream> read_share_;
+    bool read_share_bound_ = false;
     basalt::prefill::Prefill sp{};
     void* borrow{};
     uint64_t borrow_bytes{};
